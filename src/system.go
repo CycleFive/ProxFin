@@ -375,10 +375,10 @@ func createStreamingURL(streamingType, playlistID, channelNumber, channelName, u
 
 	}
 
-	if Settings.ForceHttps {
-		if Settings.HttpsThreadfinDomain != "" {
+	if settings := currentSettings(); settings.ForceHttps {
+		if settings.HttpsThreadfinDomain != "" {
 			serverProtocol = "https"
-			System.Domain = Settings.HttpsThreadfinDomain
+			System.Domain = settings.HttpsThreadfinDomain
 		}
 	}
 

@@ -290,7 +290,9 @@ func saveM3UFile(copyTo io.Writer) (err error) {
 // quadratic: 20,000 channels took 35 s.
 func writeM3U(w io.Writer, groups []string) (err error) {
 
-	var imgc = Data.Cache.Images
+	var published = getPublished()
+	var imgc = published.Images
+	var settings = currentSettings()
 	// Preserve every active channel as a distinct entry by iteration order, not keyed by number
 	type channelEntry struct {
 		idx int
@@ -300,7 +302,7 @@ func writeM3U(w io.Writer, groups []string) (err error) {
 
 	// Build a map of group -> expectedCount from Data.Playlist.M3U.Groups.Text (format: "Group (N)")
 	expectedGroupCount := make(map[string]int)
-	for _, label := range Data.Playlist.M3U.Groups.Text {
+	for _, label := range published.GroupsText {
 		// label example: "nfl (42)"
 		open := strings.LastIndex(label, " (")
 		close := strings.LastIndex(label, ")")
@@ -315,7 +317,7 @@ func writeM3U(w io.Writer, groups []string) (err error) {
 
 	// Count deactivated channels per group
 	deactivatedPerGroup := make(map[string]int)
-	for _, dxc := range Data.XEPG.Channels {
+	for _, dxc := range published.Channels {
 		var ch XEPGChannelStruct
 		if err := json.Unmarshal([]byte(mapToJSON(dxc)), &ch); err == nil {
 			group := ch.XGroupTitle
@@ -331,7 +333,7 @@ func writeM3U(w io.Writer, groups []string) (err error) {
 		}
 	}
 
-	for _, dxc := range Data.XEPG.Channels {
+	for _, dxc := range published.Channels {
 		var xepgChannel XEPGChannelStruct
 		err := json.Unmarshal([]byte(mapToJSON(dxc)), &xepgChannel)
 		if err == nil {
@@ -355,8 +357,8 @@ func writeM3U(w io.Writer, groups []string) (err error) {
 
 	// Prepare header
 	var xmltvURL = fmt.Sprintf("%s://%s/xmltv/%s.xml", System.ServerProtocol.XML, System.Domain, System.AppName)
-	if Settings.ForceHttps && Settings.HttpsThreadfinDomain != "" {
-		xmltvURL = fmt.Sprintf("https://%s/xmltv/%s.xml", Settings.HttpsThreadfinDomain, System.AppName)
+	if settings.ForceHttps && settings.HttpsThreadfinDomain != "" {
+		xmltvURL = fmt.Sprintf("https://%s/xmltv/%s.xml", settings.HttpsThreadfinDomain, System.AppName)
 	}
 	header := fmt.Sprintf(`#EXTM3U url-tvg="%s" x-tvg-url="%s"`+"\n", xmltvURL, xmltvURL)
 
@@ -416,7 +418,7 @@ func writeM3U(w io.Writer, groups []string) (err error) {
 		}
 
         // Disabling so not to rewrite stream to https domain when disable stream from https set
-		if Settings.ForceHttps && Settings.HttpsThreadfinDomain != "" && Settings.ExcludeStreamHttps == false {
+		if settings.ForceHttps && settings.HttpsThreadfinDomain != "" && settings.ExcludeStreamHttps == false {
 			u, err := url.Parse(channel.URL)
 			if err == nil {
 				u.Scheme = "https"
@@ -425,16 +427,16 @@ func writeM3U(w io.Writer, groups []string) (err error) {
 					u.Host = host_split[0]
 				}
 				if u.RawQuery != "" {
-					channel.URL = fmt.Sprintf("https://%s:%d%s?%s", u.Host, Settings.HttpsPort, u.Path, u.RawQuery)
+					channel.URL = fmt.Sprintf("https://%s:%d%s?%s", u.Host, settings.HttpsPort, u.Path, u.RawQuery)
 				} else {
-					channel.URL = fmt.Sprintf("https://%s:%d%s", u.Host, Settings.HttpsPort, u.Path)
+					channel.URL = fmt.Sprintf("https://%s:%d%s", u.Host, settings.HttpsPort, u.Path)
 				}
 			}
 	    }
 
 		logo := ""
 		if channel.TvgLogo != "" {
-			logo = imgc.Image.GetURL(channel.TvgLogo, Settings.HttpThreadfinDomain, Settings.Port, Settings.ForceHttps, Settings.HttpsPort, Settings.HttpsThreadfinDomain)
+			logo = imgc.Image.GetURL(channel.TvgLogo, settings.HttpThreadfinDomain, settings.Port, settings.ForceHttps, settings.HttpsPort, settings.HttpsThreadfinDomain)
 		}
 		var parameter = fmt.Sprintf(`#EXTINF:0 channelID="%s" tvg-chno="%s" tvg-name="%s" tvg-id="%s" tvg-logo="%s" group-title="%s",%s`+"\n", channel.XEPG, channel.XChannelID, channel.XName, channel.XChannelID, logo, group, channel.XName)
 		var stream, err = createStreamingURL("M3U", channel.FileM3UID, channel.XChannelID, channel.XName, channel.URL, channel.BackupChannel1, channel.BackupChannel2, channel.BackupChannel3)

@@ -3,6 +3,7 @@ package src
 import (
 	"fmt"
 	"log"
+	"maps"
 	"runtime"
 	"strconv"
 	"strings"
@@ -226,6 +227,14 @@ func webLogSnapshot() WebScreenLogStruct {
 	return snapshot
 }
 
+// notificationSnapshot returns a copy, as new notifications are added while
+// the page is being sent.
+func notificationSnapshot() map[string]Notification {
+	logMutex.Lock()
+	defer logMutex.Unlock()
+	return maps.Clone(System.Notification)
+}
+
 // Fehlercodes
 func getErrMsg(errCode int) (errMsg string) {
 
@@ -414,6 +423,10 @@ func addNotification(notification Notification) (err error) {
 
 	var i int
 	var t = time.Now().UnixNano() / (int64(time.Millisecond) / int64(time.Nanosecond))
+
+	logMutex.Lock()
+	defer logMutex.Unlock()
+
 	notification.Time = strconv.FormatInt(t, 10)
 	notification.New = true
 

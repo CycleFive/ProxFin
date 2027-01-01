@@ -46,6 +46,15 @@ var (
 	providerMutex sync.RWMutex
 )
 
+// withRefresh runs f as a refresh of its own. Background jobs that build or
+// read the databases use it; they start once the refresh that started them
+// has ended.
+func withRefresh(f func()) {
+	refreshMutex.Lock()
+	defer refreshMutex.Unlock()
+	f()
+}
+
 // withProviders runs f with providerMutex held for writing.
 func withProviders(f func()) {
 	providerMutex.Lock()

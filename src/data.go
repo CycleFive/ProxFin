@@ -221,8 +221,10 @@ func updateServerSettings(request RequestStruct) (settings SettingsStruct, err e
 				case true:
 					go func() {
 
-						createXMLTVFile()
-						createM3UFile()
+						withRefresh(func() {
+							createXMLTVFile()
+							createM3UFile()
+						})
 
 						System.ImageCachingInProgress = 1
 						showInfo("Image Caching:Images are cached")
@@ -232,7 +234,7 @@ func updateServerSettings(request RequestStruct) (settings SettingsStruct, err e
 
 						System.ImageCachingInProgress = 0
 
-						buildXEPG(false)
+						withRefresh(func() { buildXEPG(false) })
 
 					}()
 
@@ -244,10 +246,10 @@ func updateServerSettings(request RequestStruct) (settings SettingsStruct, err e
 
 		if createXEPGFiles == true {
 
-			go func() {
+			go withRefresh(func() {
 				createXMLTVFile()
 				createM3UFile()
-			}()
+			})
 
 		}
 
@@ -546,6 +548,7 @@ func saveXEpgMapping(request RequestStruct) (err error) {
 	}
 
 	Data.XEPG.Channels = request.EpgMapping
+	publishXEPG()
 
 	if System.ScanInProgress == 0 {
 
@@ -574,10 +577,12 @@ func saveXEpgMapping(request RequestStruct) (err error) {
 
 			}
 
-			System.ScanInProgress = 1
-			createXMLTVFile()
-			createM3UFile()
-			System.ScanInProgress = 0
+			withRefresh(func() {
+				System.ScanInProgress = 1
+				createXMLTVFile()
+				createM3UFile()
+				System.ScanInProgress = 0
+			})
 			showInfo("XEPG:" + fmt.Sprintf("Ready to use"))
 
 			System.BackgroundProcess = false
@@ -1016,6 +1021,8 @@ func buildDatabaseDVR() (err error) {
 
 	sort.Strings(Data.StreamPreviewUI.Active)
 	sort.Strings(Data.StreamPreviewUI.Inactive)
+
+	publishStreams()
 
 	return
 }
