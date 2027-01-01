@@ -142,7 +142,7 @@ func buildXEPG(background bool) {
 
 		case true:
 
-			go func() {
+			go withRefresh(func() {
 
 				createXEPGMapping()
 				createXEPGDatabase()
@@ -167,8 +167,10 @@ func buildXEPG(background bool) {
 						Data.Cache.Images.Image.Remove()
 						showInfo("Image Caching:Done")
 
-						createXMLTVFile()
-						createM3UFile()
+						withRefresh(func() {
+							createXMLTVFile()
+							createM3UFile()
+						})
 
 						systemMutex.Lock()
 						System.ImageCachingInProgress = 0
@@ -187,7 +189,7 @@ func buildXEPG(background bool) {
 				clearXMLTVCache()
 				runtime.GC()
 
-			}()
+			})
 
 		case false:
 
@@ -198,12 +200,16 @@ func buildXEPG(background bool) {
 			createXMLTVFile()
 			createM3UFile()
 
+			// Cache löschen
+			clearXMLTVCache()
+
 			// Exit maintenance before long file generation to keep UI responsive
 			System.ScanInProgress = 0
 
+			cacheImages := Settings.CacheImages && System.ImageCachingInProgress == 0
 			go func() {
 
-				if Settings.CacheImages && System.ImageCachingInProgress == 0 {
+				if cacheImages {
 
 					go func() {
 
@@ -217,8 +223,10 @@ func buildXEPG(background bool) {
 						Data.Cache.Images.Image.Remove()
 						showInfo("Image Caching:Done")
 
-						createXMLTVFile()
-						createM3UFile()
+						withRefresh(func() {
+							createXMLTVFile()
+							createM3UFile()
+						})
 
 						systemMutex.Lock()
 						System.ImageCachingInProgress = 0
@@ -230,8 +238,6 @@ func buildXEPG(background bool) {
 
 				showInfo("XEPG:" + fmt.Sprintf("Ready to use"))
 
-				// Cache löschen
-				clearXMLTVCache()
 				runtime.GC()
 
 			}()
@@ -269,13 +275,13 @@ func updateXEPG(background bool) {
 			// Exit maintenance before long file generation to keep UI responsive
 			System.ScanInProgress = 0
 
-			go func() {
+			go withRefresh(func() {
 
 				createXMLTVFile()
 				createM3UFile()
 				showInfo("XEPG:" + fmt.Sprintf("Ready to use"))
 
-			}()
+			})
 
 		case true:
 			System.ScanInProgress = 0
@@ -1050,6 +1056,7 @@ func createXMLTVFile() (err error) {
 
 	if len(Data.XMLTV.Files) == 0 && len(Data.Streams.Active) == 0 {
 		Data.XEPG.Channels = make(map[string]interface{})
+		publishXEPG()
 		return
 	}
 
@@ -1950,6 +1957,9 @@ func createM3UFile() {
 // XEPG Datenbank bereinigen
 func cleanupXEPG() {
 
+	// The last step that changes the channels.
+	defer publishXEPG()
+
 	var sourceIDs []string
 
 	for source := range Settings.Files.M3U {
@@ -2201,7 +2211,7 @@ func getStreamByChannelID(channelID string) (playlistID, streamURL string, err e
 
 	err = errors.New("Channel not found")
 
-	for _, dxc := range Data.XEPG.Channels {
+	for _, dxc := range getPublished().Channels {
 
 		var xepgChannel XEPGChannelStruct
 		err := json.Unmarshal([]byte(mapToJSON(dxc)), &xepgChannel)

@@ -126,11 +126,12 @@ func getLineup() (jsonContent []byte, err error) {
 	defer lineupMutex.Unlock()
 
 	var lineup Lineup
+	channels := getPublished()
 
-	switch Settings.EpgSource {
+	switch currentSettings().EpgSource {
 
 	case "PMS":
-		for i, dsa := range Data.Streams.Active {
+		for i, dsa := range channels.StreamsActive {
 
 			var m3uChannel M3UChannelStructXEPG
 
@@ -167,7 +168,7 @@ func getLineup() (jsonContent []byte, err error) {
 		}
 
 	case "XEPG":
-		for _, dxc := range Data.XEPG.Channels {
+		for _, dxc := range channels.Channels {
 
 			var xepgChannel XEPGChannelStruct
 			err = json.Unmarshal([]byte(mapToJSON(dxc)), &xepgChannel)

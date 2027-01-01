@@ -36,6 +36,8 @@ func setupM3UChannels(t testing.TB, n int) {
 	}
 	// expected channel counts per group; Group 4 is capped
 	Data.Playlist.M3U.Groups.Text = []string{"Group 0 (999)", "Group 4 (10)", "Sports (999)"}
+	publishStreams()
+	publishXEPG()
 }
 
 // buildM3U must return what it returned before for groups, and for no

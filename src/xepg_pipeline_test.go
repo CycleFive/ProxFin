@@ -40,6 +40,8 @@ func usePipelineFolders(t testing.TB) string {
 		programIndexMu.Lock()
 		programIndex = make(map[string]*xmltvProgramIndex)
 		programIndexMu.Unlock()
+		publishStreams()
+		publishXEPG()
 	})
 
 	dir := t.TempDir()

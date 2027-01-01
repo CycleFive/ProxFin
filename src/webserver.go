@@ -1069,9 +1069,10 @@ func API(w http.ResponseWriter, r *http.Request) {
 
 		response.VersionThreadfin = System.Version
 		response.VersionAPI = System.APIVersion
-		response.StreamsActive = int64(len(Data.Streams.Active))
-		response.StreamsAll = int64(len(Data.Streams.All))
-		response.StreamsXepg = int64(Data.XEPG.XEPGCount)
+		channels := getPublished()
+		response.StreamsActive = int64(len(channels.StreamsActive))
+		response.StreamsAll = int64(len(channels.StreamsAll))
+		response.StreamsXepg = channels.XEPGCount
 		response.EpgSource = Settings.EpgSource
 		response.URLDvr = System.Domain
 		response.URLM3U = System.ServerProtocol.M3U + "://" + System.Domain + "/m3u/" + System.AppName + ".m3u"
@@ -1151,11 +1152,15 @@ func setDefaultResponseData(response ResponseStruct, data bool) (defaults Respon
 
 	defaults = response
 
+	// The page is encoded after this function returns, while a refresh may be
+	// running: nothing in it may be shared with the data being refreshed.
+	settings := getSettings()
+	channels := getPublished()
+
 	// Total connections for all playlists
 	totalPlaylistCount := 0
-	providerMutex.RLock()
-	if len(Settings.Files.M3U) > 0 {
-		for _, value := range Settings.Files.M3U {
+	if len(settings.Files.M3U) > 0 {
+		for _, value := range settings.Files.M3U {
 
 			// Assert that value is a map[string]interface{}
 			nestedMap, ok := value.(map[string]interface{})
@@ -1176,25 +1181,24 @@ func setDefaultResponseData(response ResponseStruct, data bool) (defaults Respon
 			}
 		}
 	}
-	providerMutex.RUnlock()
 
 	// Folgende Daten immer an den Client übergeben
 	defaults.ClientInfo.ARCH = System.ARCH
-	defaults.ClientInfo.EpgSource = Settings.EpgSource
+	defaults.ClientInfo.EpgSource = settings.EpgSource
 	defaults.ClientInfo.DVR = System.Addresses.DVR
 	defaults.ClientInfo.M3U = System.Addresses.M3U
 	defaults.ClientInfo.XML = System.Addresses.XML
 	defaults.ClientInfo.OS = System.OS
-	defaults.ClientInfo.Streams = fmt.Sprintf("%d / %d", len(Data.Streams.Active), len(Data.Streams.All))
-	defaults.ClientInfo.UUID = Settings.UUID
+	defaults.ClientInfo.Streams = fmt.Sprintf("%d / %d", len(channels.StreamsActive), len(channels.StreamsAll))
+	defaults.ClientInfo.UUID = settings.UUID
 	var webLog = webLogSnapshot()
 	defaults.ClientInfo.Errors = webLog.Errors
 	defaults.ClientInfo.Warnings = webLog.Warnings
 	defaults.ClientInfo.ActiveClients = getActiveClientCount()
 	defaults.ClientInfo.ActivePlaylist = getActivePlaylistCount()
-	defaults.ClientInfo.TotalClients = Settings.Tuner
+	defaults.ClientInfo.TotalClients = settings.Tuner
 	defaults.ClientInfo.TotalPlaylist = totalPlaylistCount
-	defaults.Notification = System.Notification
+	defaults.Notification = notificationSnapshot()
 	defaults.Log = webLog
 
 	switch System.Branch {
@@ -1214,16 +1218,16 @@ func setDefaultResponseData(response ResponseStruct, data bool) (defaults Respon
 		defaults.Users = usersForBrowser(users)
 		//defaults.DVR = System.DVRAddress
 
-		if Settings.EpgSource == "XEPG" {
+		if settings.EpgSource == "XEPG" {
 
-			defaults.ClientInfo.XEPGCount = Data.XEPG.XEPGCount
+			defaults.ClientInfo.XEPGCount = channels.XEPGCount
 
 			var XEPG = make(map[string]interface{})
 
-			if len(Data.Streams.Active) > 0 {
+			if len(channels.StreamsActive) > 0 {
 
-				XEPG["epgMapping"] = Data.XEPG.Channels
-				XEPG["xmltvMap"] = Data.XMLTV.Mapping
+				XEPG["epgMapping"] = channels.Channels
+				XEPG["xmltvMap"] = channels.XMLTVMapping
 
 			} else {
 
@@ -1236,12 +1240,12 @@ func setDefaultResponseData(response ResponseStruct, data bool) (defaults Respon
 
 		}
 
-		defaults.Settings = Settings
+		defaults.Settings = settings
 
-		defaults.Data.Playlist.M3U.Groups.Text = Data.Playlist.M3U.Groups.Text
-		defaults.Data.Playlist.M3U.Groups.Value = Data.Playlist.M3U.Groups.Value
-		defaults.Data.StreamPreviewUI.Active = Data.StreamPreviewUI.Active
-		defaults.Data.StreamPreviewUI.Inactive = Data.StreamPreviewUI.Inactive
+		defaults.Data.Playlist.M3U.Groups.Text = channels.GroupsText
+		defaults.Data.Playlist.M3U.Groups.Value = channels.GroupsValue
+		defaults.Data.StreamPreviewUI.Active = channels.PreviewActive
+		defaults.Data.StreamPreviewUI.Inactive = channels.PreviewInactive
 
 	}
 

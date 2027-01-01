@@ -180,6 +180,7 @@ Go cannot recover from a concurrent map write, so each of these killed the whole
 - **A scheduled refresh overlapping "Update" in the web UI**, or an API update call. Refreshes are now serialised.
 - **The update check:** a missing or unparseable release (for example a fork with no releases) dereferenced a nil version. This happened at startup, so the program never started, or at the daily update time.
 - **Malformed HDHomeRun tuner data** in the maintenance goroutine.
+- Opening the web interface, or a client loading the lineup or playlist, during a refresh or while the guide is built at start-up. Requests now get the last finished channels until the new ones are complete.
 
 ### Data loss
 
