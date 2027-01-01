@@ -116,6 +116,7 @@ flowchart LR
 - HTTP(S) sources get FFmpeg's reconnect options, so a dropped connection resumes inside FFmpeg.
   - Only options the installed FFmpeg supports are used.
   - They are never applied to non-HTTP inputs, where they are fatal.
+- The viewers' clock never stops or jumps back, whether the provider restarts its feed or ProxFin restarts FFmpeg. The old default, `-copyts`, froze the picture when a provider's clock started over.
 - New installs use `jellyfin-ffmpeg` when it is present, which the Docker image installs.
 - Installs still using the old default options are migrated automatically. Custom options are left alone.
 

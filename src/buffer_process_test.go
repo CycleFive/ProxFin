@@ -80,11 +80,18 @@ func TestFFmpegReconnectArgsFollowTheInstalledFFmpeg(t *testing.T) {
 }
 
 func TestOldDefaultFFmpegOptionsAreMigrated(t *testing.T) {
-	s := SettingsStruct{FFmpegOptions: previousFFmpegDefaultOptions}
 	System.FFmpeg.DefaultOptions = defaultFFmpegOptions // set at start-up
-	migrateFFmpegOptions(&s)
-	if s.FFmpegOptions != defaultFFmpegOptions || !strings.Contains(s.FFmpegOptions, "-map 0:v? -map 0:a:0?") {
-		t.Fatalf("old default not migrated: %q", s.FFmpegOptions)
+	if strings.Contains(defaultFFmpegOptions, "-copyts") {
+		t.Fatal("-copyts freezes the picture when the source's clock restarts")
+	}
+
+	var s SettingsStruct
+	for _, old := range previousFFmpegDefaultOptions {
+		s = SettingsStruct{FFmpegOptions: old}
+		migrateFFmpegOptions(&s)
+		if s.FFmpegOptions != defaultFFmpegOptions || !strings.Contains(s.FFmpegOptions, "-map 0:v? -map 0:a:0?") {
+			t.Fatalf("old default not migrated: %q", s.FFmpegOptions)
+		}
 	}
 
 	custom := "-hide_banner -i [URL] -c copy -f mpegts pipe:1"
