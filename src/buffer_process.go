@@ -112,7 +112,34 @@ func bufferCommand(program string, src streambuf.Source) (path string, args []st
 		}
 	}
 
+	if program == "ffmpeg" {
+		args = continueTimeline(args, src.Offset)
+	}
 	return path, args, nil
+}
+
+// continueTimeline makes a replacement ffmpeg start its timestamps at
+// offset. Options that keep the source's own clock (-copyts) or set an
+// offset themselves are left alone.
+func continueTimeline(args []string, offset time.Duration) []string {
+	if offset <= 0 {
+		return args
+	}
+	output := -1
+	for i, a := range args {
+		switch {
+		case a == "-copyts" || a == "-output_ts_offset":
+			return args
+		case a == "-" || strings.HasPrefix(a, "pipe:"):
+			output = i
+		}
+	}
+	if output < 0 {
+		return args
+	}
+	out := append([]string(nil), args[:output]...)
+	out = append(out, "-output_ts_offset", fmt.Sprintf("%.3f", offset.Seconds()))
+	return append(out, args[output:]...)
 }
 
 func isHTTPURL(url string) bool {

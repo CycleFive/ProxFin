@@ -123,6 +123,12 @@ type Source struct {
 	TunerLimit   int
 	URL          string
 	Label        string // "primary", "backup 1", ...
+
+	// How much of the channel its viewers have already been sent, set by
+	// the session for each launch: 0 for the first process. A replacement
+	// process should start its timestamps here, so the viewers' clock
+	// carries on instead of jumping.
+	Offset time.Duration
 }
 
 // Process is a running ffmpeg/VLC (or test) process. Read returns its
@@ -467,6 +473,8 @@ type session struct {
 	tunerPlaylist string
 	lingerTimer   *time.Timer
 
+	timeline timeline // used by run only
+
 	launches atomic.Int32 // processes started (for tests)
 }
 
@@ -596,6 +604,7 @@ func (s *session) attempt(src Source) (streamed time.Duration, err error) {
 
 	s.m.log.info("Streaming Status:Channel: %s - starting %s (%s)", s.req.Channel, s.req.Program, src.Label)
 
+	src.Offset = s.timeline.next()
 	proc, err := s.req.Launch(src)
 	if err != nil {
 		return 0, err
@@ -655,11 +664,15 @@ func (s *session) attempt(src Source) (streamed time.Duration, err error) {
 				s.m.log.info("Streaming Status:Channel: %s - receiving data from %s", s.req.Channel, s.req.Program)
 			}
 			if out := pk.push(buf[:n]); len(out) > 0 {
+				if pk.mode == modeTS {
+					s.timeline.push(out)
+				}
 				s.ring.append(makeChunk(out, pk.mode, ins, now))
 			}
 		}
 		if rerr != nil {
 			if out := pk.flush(); len(out) > 0 {
+				s.timeline.push(out) // flush returns data in TS mode only
 				s.ring.append(makeChunk(out, pk.mode, ins, time.Now()))
 			}
 			break

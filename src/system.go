@@ -109,13 +109,21 @@ func updateUrlsJson() {
 
 // Einstellungen laden und default Werte setzen (ProxFin)
 // The FFmpeg default options. "?" makes the maps optional, so radio (no
-// video) and video-only channels work. -copyts keeps the source's
-// timestamps: when the buffer reconnects to the same live channel, the
-// client's timeline continues instead of restarting at zero.
-const defaultFFmpegOptions = "-hide_banner -loglevel error -analyzeduration 1000000 -probesize 1000000 -i [URL] -map 0:v? -map 0:a:0? -c:v copy -c:a aac -b:a 192k -ac 2 -c:s copy -f mpegts -fflags +genpts -copyts pipe:1"
+// video) and video-only channels work.
+//
+// There is no -copyts: with the source's own timestamps, a provider that
+// restarts its feed (and its clock) froze the picture until the new clock
+// had caught up. ffmpeg now keeps the clock continuous within a process, and
+// continueTimeline does across restarts.
+const defaultFFmpegOptions = "-hide_banner -loglevel error -analyzeduration 1000000 -probesize 1000000 -i [URL] -map 0:v? -map 0:a:0? -c:v copy -c:a aac -b:a 192k -ac 2 -c:s copy -f mpegts -fflags +genpts pipe:1"
 
-// The FFmpeg default options before radio channels were supported.
-const previousFFmpegDefaultOptions = "-hide_banner -loglevel error -analyzeduration 1000000 -probesize 1000000 -i [URL] -map 0:v -map 0:a:0 -c:v copy -c:a aac -b:a 192k -ac 2 -c:s copy -f mpegts -fflags +genpts -movflags +faststart -copyts pipe:1"
+// Earlier FFmpeg default options, newest first.
+var previousFFmpegDefaultOptions = []string{
+	// With -copyts.
+	"-hide_banner -loglevel error -analyzeduration 1000000 -probesize 1000000 -i [URL] -map 0:v? -map 0:a:0? -c:v copy -c:a aac -b:a 192k -ac 2 -c:s copy -f mpegts -fflags +genpts -copyts pipe:1",
+	// Before radio channels were supported.
+	"-hide_banner -loglevel error -analyzeduration 1000000 -probesize 1000000 -i [URL] -map 0:v -map 0:a:0 -c:v copy -c:a aac -b:a 192k -ac 2 -c:s copy -f mpegts -fflags +genpts -movflags +faststart -copyts pipe:1",
+}
 
 // jellyfin-ffmpeg is installed by the Docker image: a current FFmpeg with
 // full NVIDIA, Intel and AMD hardware support.
@@ -134,9 +142,12 @@ func defaultFFmpegPath() string {
 // migrateFFmpegOptions gives installs that never changed the FFmpeg
 // options the new default.
 func migrateFFmpegOptions(settings *SettingsStruct) {
-	if settings.FFmpegOptions == previousFFmpegDefaultOptions {
-		settings.FFmpegOptions = System.FFmpeg.DefaultOptions
-		showInfo("FFmpeg:Default options updated (radio and video-only channels)")
+	for _, old := range previousFFmpegDefaultOptions {
+		if settings.FFmpegOptions == old {
+			settings.FFmpegOptions = System.FFmpeg.DefaultOptions
+			showInfo("FFmpeg:Default options updated")
+			return
+		}
 	}
 }
 
